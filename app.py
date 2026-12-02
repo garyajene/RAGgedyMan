@@ -1,10 +1,13 @@
-
 import os
 import psycopg
 from fastmcp import FastMCP
 
+from memory_auth import MemoryAuth, initialize_auth_db
+
+auth = MemoryAuth(os.environ)
 mcp = FastMCP(
     "RAGgedyMan",
+    auth=auth,
     instructions=(
         "RAGgedyMan is the user's persistent memory system. "
         "Use search_memories when past context would help answer a question. "
@@ -33,9 +36,10 @@ def initialize_db():
                 created_at TIMESTAMPTZ DEFAULT NOW()
             )
         """)
+        initialize_auth_db(conn)
 
 
-@mcp.tool()
+@mcp.tool(annotations={"readOnlyHint": True, "openWorldHint": False})
 def server_status() -> str:
     """Check whether RAGgedyMan is running."""
     return "RAGgedyMan MCP server is running successfully!"
@@ -69,7 +73,7 @@ def save_memory(content: str) -> str:
     return f"Memory saved successfully. ID: {row[0]}"
 
 
-@mcp.tool()
+@mcp.tool(annotations={"readOnlyHint": True, "openWorldHint": False})
 def search_memories(query: str) -> list:
     """
     Search the user's persistent memories by keyword.
@@ -98,7 +102,7 @@ def search_memories(query: str) -> list:
     ]
 
 
-@mcp.tool()
+@mcp.tool(annotations={"readOnlyHint": True, "openWorldHint": False})
 def get_memory(memory_id: int) -> dict:
     """Retrieve a specific saved memory by its ID."""
     with connect_db() as conn:
@@ -121,7 +125,7 @@ def get_memory(memory_id: int) -> dict:
     }
 
 
-@mcp.tool()
+@mcp.tool(annotations={"readOnlyHint": True, "openWorldHint": False})
 def list_memories(limit: int = 20) -> list:
     """List the user's most recently saved memories."""
     limit = max(1, min(limit, 100))
@@ -176,4 +180,6 @@ if __name__ == "__main__":
         host="0.0.0.0",
         port=port,
         path="/mcp",
+        stateless_http=True,
+        uvicorn_config={"access_log": False},
     )
